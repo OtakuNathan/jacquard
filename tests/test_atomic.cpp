@@ -33,6 +33,9 @@
 #define SM_DEF "jacquard/rwlock.inc"
 #include "jacquard/atomic_machine.hpp"
 
+#define SM_DEF "models/packed_fixture.inc"
+#include "jacquard/atomic_machine.hpp"
+
 namespace {
 
 using FC = jacquard::FlowController;
@@ -360,6 +363,54 @@ void test_awaitable_concurrent() {
   }
 }
 
+void test_rwlock_retained_writer_token() {
+  RW::Machine lock;
+  CHECK(!lock.ReadUnlock().committed);
+  CHECK(lock.ReadLock().committed);
+  CHECK(!lock.TryWriteLock().committed);
+  CHECK(lock.ReadUnlock().committed);
+
+  const auto first = lock.TryWriteLock();
+  CHECK(first.committed);
+  const auto retained = first.token;
+  CHECK(lock.WriteUnlock(first.token).committed);
+  const auto second = lock.TryWriteLock();
+  CHECK(second.committed);
+  CHECK(!lock.WriteUnlock(retained).committed);
+  CHECK(lock.snapshot() == second.token);
+  CHECK(lock.WriteUnlock(second.token).committed);
+}
+
+void test_packed_fixture() {
+  using SM = jacquard::PackedFixture;
+  SM::Machine machine;
+  const auto initial = machine.snapshot();
+  CHECK(!machine.Claim().committed);
+  CHECK(machine.snapshot() == initial);
+  CHECK(machine.Add().committed);
+  CHECK(machine.Add().committed);
+  CHECK(machine.Add().committed);
+  const auto full = machine.snapshot();
+  CHECK(!machine.Add().committed);
+  CHECK(machine.snapshot() == full);
+
+  const auto first = machine.Claim();
+  CHECK(first.committed && first.payload == 2);
+  CHECK(SM::unpack_field(first.token.raw(), SM::Field::stamp) == 1);
+  CHECK(machine.Release(first.token).committed);
+  CHECK(machine.Add().committed);
+  const auto second = machine.Claim();
+  CHECK(second.committed && second.payload == 2);
+  CHECK(SM::unpack_field(second.token.raw(), SM::Field::stamp) == 0);
+  CHECK(!machine.Release(first.token).committed);
+  CHECK(machine.snapshot() == second.token);
+  CHECK(machine.Release(second.token).committed);
+  CHECK(machine.Add().committed);
+  const auto third = machine.Claim();
+  CHECK(third.committed && third.token == first.token);
+  CHECK(machine.Release(first.token).committed);  // exact word aliases after a cycle
+}
+
 void test_rwlock_concurrent() {
   RW::Machine lock;
   std::uint64_t shared_a = 0;
@@ -421,7 +472,9 @@ int main() {
   test_oneshot_concurrent();
   test_ref_lease_concurrent();
   test_awaitable_concurrent();
+  test_rwlock_retained_writer_token();
   test_rwlock_concurrent();
+  test_packed_fixture();
   std::printf("test_atomic passed\n");
   return 0;
 }

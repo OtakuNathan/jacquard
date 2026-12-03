@@ -19,7 +19,11 @@
 namespace {
 
 template <class SM>
+void emit_field_config();
+
+template <class SM>
 void emit_cfg() {
+  if (SM::kNumFields != 0) emit_field_config<SM>();
   std::printf("SPECIFICATION Spec\n");
   std::printf("INVARIANT TypeOK\n");
   if (SM::has_terminals()) {
@@ -30,7 +34,8 @@ void emit_cfg() {
     std::printf("INVARIANT ExclusiveOwnerConsistent\n");
     std::printf("INVARIANT NoDataRace\n");
   }
-  if (SM::has_token_ops()) {
+  // A packed generation can wrap; a global no-replay invariant would be false.
+  if (SM::kNumFields == 0 && SM::has_token_ops()) {
     std::printf("INVARIANT NoStaleTokenCommit\n");
   }
   std::printf(
@@ -54,6 +59,12 @@ void emit_state_set(const char* name, bool terminals) {
   }
   std::printf("}\n");
 }
+
+}  // namespace
+
+#include "emit_atomic_fields_tla.hpp"
+
+namespace {
 
 template <class SM>
 void emit_atomic_tla() {
@@ -540,7 +551,11 @@ int run_emitter(int argc, char** argv) {
     emit_cfg<Target>();
     return 0;
   }
-  emit_atomic_tla<Target>();
+  if (Target::kNumFields != 0) {
+    emit_packed_tla<Target>();
+  } else {
+    emit_atomic_tla<Target>();
+  }
   return 0;
 }
 
@@ -552,6 +567,10 @@ int main(int argc, char** argv) {
 #define STATE(S)
 #define EPOCH(F)
 #define COUNTER(F)
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
 #define INIT(S)
 #define INIT_PAYLOAD(N)
 #define TERMINAL(S)
@@ -571,6 +590,10 @@ int main(int argc, char** argv) {
 #undef STATE
 #undef EPOCH
 #undef COUNTER
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef INIT
 #undef INIT_PAYLOAD
 #undef TERMINAL

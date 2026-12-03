@@ -111,6 +111,8 @@ endif()
 
 jacquard_negative(atomic_wait_on_terminal "${CMAKE_CURRENT_SOURCE_DIR}/atomic_bad_wait.cpp" "Invalid atomic operation")
 jacquard_negative(atomic_narrow_epoch "${CMAKE_CURRENT_SOURCE_DIR}/atomic_bad_epoch.cpp" "EPOCH requires at least 30 payload bits")
+jacquard_negative(atomic_field_overflow "${CMAKE_CURRENT_SOURCE_DIR}/atomic_bad_fields.cpp" "FIELD widths must be positive and fit")
+jacquard_negative(atomic_duplicate_field_rule "${CMAKE_CURRENT_SOURCE_DIR}/atomic_bad_fields.cpp" "Invalid atomic operation" DUPLICATE_RULE)
 
 jacquard_add_atomic_emitter(emit_atomic_flow_controller "jacquard/flow_controller.inc")
 jacquard_add_atomic_emitter(emit_atomic_close_gate "jacquard/close_gate.inc")
@@ -118,6 +120,8 @@ jacquard_add_atomic_emitter(emit_atomic_oneshot "jacquard/oneshot.inc")
 jacquard_add_atomic_emitter(emit_atomic_ref_lease "jacquard/ref_lease.inc")
 jacquard_add_atomic_emitter(emit_atomic_awaitable "jacquard/awaitable.inc")
 jacquard_add_atomic_emitter(emit_atomic_rwlock "jacquard/rwlock.inc")
+jacquard_add_atomic_emitter(emit_atomic_packed_fixture "models/packed_fixture.inc")
+target_include_directories(emit_atomic_packed_fixture PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 
 jacquard_add_tla_test(NAME tla.atomic.flow_controller EMITTER emit_atomic_flow_controller WORKERS 4)
 jacquard_add_tla_test(NAME tla.atomic.close_gate EMITTER emit_atomic_close_gate WORKERS 2)
@@ -127,6 +131,18 @@ jacquard_add_tla_test(NAME tla.atomic.ref_lease EMITTER emit_atomic_ref_lease
 jacquard_add_tla_test(NAME tla.atomic.awaitable EMITTER emit_atomic_awaitable WORKERS 2)
 jacquard_add_tla_test(NAME tla.atomic.rwlock EMITTER emit_atomic_rwlock
   MODULE models/SpinRWLockProperties.tla CONFIG models/SpinRWLockProperties.cfg WORKERS 2)
+jacquard_add_tla_test(NAME tla.atomic.rwlock_before_cycle EMITTER emit_atomic_rwlock
+  MODULE models/SpinRWLockBeforeCycle.tla CONFIG models/SpinRWLockBeforeCycle.cfg
+  SUPPORT_MODULES models/SpinRWLockProperties.tla WORKERS 2)
+jacquard_add_tla_test(NAME tla.atomic.rwlock_replay_witness EMITTER emit_atomic_rwlock
+  MODULE models/SpinRWLockBeforeCycle.tla CONFIG models/SpinRWLockReplayWitness.cfg
+  SUPPORT_MODULES models/SpinRWLockProperties.tla
+  EXPECT_INVARIANT NoReplayMiss KIND witness WORKERS 2)
+jacquard_add_tla_test(NAME tla.atomic.rwlock_wrap_witness EMITTER emit_atomic_rwlock
+  MODULE models/SpinRWLockProperties.tla CONFIG models/SpinRWLockWrapWitness.cfg
+  EXPECT_INVARIANT NoStaleTokenCommit KIND witness WORKERS 2)
+jacquard_add_tla_test(NAME tla.atomic.packed_fixture EMITTER emit_atomic_packed_fixture
+  MODULE models/PackedFixtureProperties.tla CONFIG models/PackedFixtureProperties.cfg WORKERS 2)
 jacquard_add_tla_test(NAME tla.atomic.rwlock_broken_writer EMITTER emit_atomic_rwlock
   MODULE models/SpinRWLockBrokenWriter.tla CONFIG models/SpinRWLockBrokenWriter.cfg
   EXPECT_INVARIANT WriterExcludesReaders WORKERS 2)

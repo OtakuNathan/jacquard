@@ -25,6 +25,14 @@
 //   END_ATOMIC_MACHINE
 //
 // PayloadOp is one of: KEEP, INC, DEC.
+// Alternatively declare FIELD(Name, Bits, Checked|Wrapping) instead of
+// EPOCH/COUNTER. In declaration order, fields occupy consecutive bits above
+// the state; payload() and INIT_PAYLOAD address the first field. Use only:
+//   OP_FIELDS(Name, From, To, Rules...)
+//   OP_FIELDS_WAIT(Name, From, To, WaitState, Rules...)
+//   OP_FIELDS_TOKEN(Name, From, To, Rules...)
+// Each FIELD_RULE(Field, Any|Zero|NonZero, Keep|Inc|Dec) reads the original
+// word. Unmentioned fields are kept; a field may appear at most once per op.
 
 #include <atomic>
 #include <cstddef>
@@ -54,6 +62,10 @@ namespace jacquard {
                   "Atomic machine WordType must be an unsigned integral type");\
     static constexpr const char* name() noexcept { return JACQUARD_STR(Name); }\
     enum class State : std::size_t {
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
 #define STATE(S) S,
 #define EPOCH(F)
 #define COUNTER(F)
@@ -77,6 +89,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -96,6 +112,10 @@ namespace jacquard {
 
 // Pass 2: enum class Op.
 #define BEGIN_ATOMIC_MACHINE(Name, WordType) enum class Op : std::size_t {
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...) OpName,
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...) OpName,
+#define OP_FIELDS_TOKEN(OpName, F, T, ...) OpName,
 #define STATE(S)
 #define EPOCH(F)
 #define COUNTER(F)
@@ -119,6 +139,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -153,6 +177,10 @@ namespace jacquard {
 
 // Pass 3: initial state.
 #define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
 #define STATE(S)
 #define EPOCH(F)
 #define COUNTER(F)
@@ -173,6 +201,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -198,6 +230,10 @@ namespace jacquard {
     static constexpr ::jacquard::AtomicPayloadKind kPayloadKinds[] = {
         ::jacquard::AtomicPayloadKind::None,
 #define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
 #define STATE(S)
 #define EPOCH(F) ::jacquard::AtomicPayloadKind::Epoch,
 #define COUNTER(F) ::jacquard::AtomicPayloadKind::Counter,
@@ -218,6 +254,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -241,6 +281,10 @@ namespace jacquard {
     static constexpr Word kInitPayloads[] = {
         Word(0),
 #define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
 #define STATE(S)
 #define EPOCH(F)
 #define COUNTER(F)
@@ -261,6 +305,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -283,6 +331,10 @@ namespace jacquard {
 
     static constexpr State kTerminalStates[] = {
 #define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
 #define STATE(S)
 #define EPOCH(F)
 #define COUNTER(F)
@@ -303,6 +355,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -325,6 +381,10 @@ namespace jacquard {
 
     static constexpr State kExclusiveStates[] = {
 #define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
 #define STATE(S)
 #define EPOCH(F)
 #define COUNTER(F)
@@ -345,6 +405,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -366,27 +430,171 @@ namespace jacquard {
         (sizeof(kExclusiveStates) / sizeof(kExclusiveStates[0])) - 1;
   };
 
+  static constexpr unsigned kStateBits =
+      ::jacquard::atomic_detail::bit_width(NS);
+  static constexpr unsigned kWordBits = std::numeric_limits<Word>::digits;
+
+  enum class Field : std::size_t {
+#define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy) F,
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
+#define STATE(S)
+#define EPOCH(F)
+#define COUNTER(F)
+#define INIT(S)
+#define INIT_PAYLOAD(N)
+#define TERMINAL(S)
+#define EXCLUSIVE(S)
+#define OP_CAS(OpName, F, T, P)
+#define OP_CAS_WAIT(OpName, F, T, P, W)
+#define OP_CAS_WHEN_ZERO(OpName, F, T, P)
+#define OP_CAS_WHEN_NONZERO(OpName, F, T, P)
+#define OP_DEC_TO(OpName, F, Z)
+#define OP_CAS_FROM_ANY(OpName, T, P)
+#define OP_CAS_FROM_ANY_WAIT(OpName, T, P)
+#define OP_ANY(OpName, P)
+#define OP_TOKEN(OpName, F, T, P)
+#define END_ATOMIC_MACHINE
+#include SM_DEF
+#undef BEGIN_ATOMIC_MACHINE
+#undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
+#undef EPOCH
+#undef COUNTER
+#undef INIT
+#undef INIT_PAYLOAD
+#undef TERMINAL
+#undef EXCLUSIVE
+#undef OP_CAS
+#undef OP_CAS_WAIT
+#undef OP_CAS_WHEN_ZERO
+#undef OP_CAS_WHEN_NONZERO
+#undef OP_DEC_TO
+#undef OP_CAS_FROM_ANY
+#undef OP_CAS_FROM_ANY_WAIT
+#undef OP_ANY
+#undef OP_TOKEN
+#undef END_ATOMIC_MACHINE
+    COUNT
+  };
+
+  struct FieldDesc {
+    const char* name;
+    unsigned bits;
+    ::jacquard::AtomicFieldPolicy policy;
+  };
+
+  static constexpr FieldDesc field_desc(Field field) noexcept {
+    switch (field) {
+#define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy)                                                \
+  case Field::F: return {#F, Bits, ::jacquard::AtomicFieldPolicy::Policy};
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
+#define STATE(S)
+#define EPOCH(F)
+#define COUNTER(F)
+#define INIT(S)
+#define INIT_PAYLOAD(N)
+#define TERMINAL(S)
+#define EXCLUSIVE(S)
+#define OP_CAS(OpName, F, T, P)
+#define OP_CAS_WAIT(OpName, F, T, P, W)
+#define OP_CAS_WHEN_ZERO(OpName, F, T, P)
+#define OP_CAS_WHEN_NONZERO(OpName, F, T, P)
+#define OP_DEC_TO(OpName, F, Z)
+#define OP_CAS_FROM_ANY(OpName, T, P)
+#define OP_CAS_FROM_ANY_WAIT(OpName, T, P)
+#define OP_ANY(OpName, P)
+#define OP_TOKEN(OpName, F, T, P)
+#define END_ATOMIC_MACHINE
+#include SM_DEF
+#undef BEGIN_ATOMIC_MACHINE
+#undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
+#undef EPOCH
+#undef COUNTER
+#undef INIT
+#undef INIT_PAYLOAD
+#undef TERMINAL
+#undef EXCLUSIVE
+#undef OP_CAS
+#undef OP_CAS_WAIT
+#undef OP_CAS_WHEN_ZERO
+#undef OP_CAS_WHEN_NONZERO
+#undef OP_DEC_TO
+#undef OP_CAS_FROM_ANY
+#undef OP_CAS_FROM_ANY_WAIT
+#undef OP_ANY
+#undef OP_TOKEN
+#undef END_ATOMIC_MACHINE
+      default: return {nullptr, 0, ::jacquard::AtomicFieldPolicy::Checked};
+    }
+  }
+
+  static constexpr std::size_t kNumFields = static_cast<std::size_t>(Field::COUNT);
+
+  static constexpr bool fields_fit() noexcept {
+    if (kStateBits > kWordBits) return false;
+    unsigned remaining = kWordBits - kStateBits;
+    for (std::size_t i = 0; i < kNumFields; ++i) {
+      const auto bits = field_desc(static_cast<Field>(i)).bits;
+      if (bits == 0 || bits > remaining) return false;
+      remaining -= bits;
+    }
+    return true;
+  }
+
+  static_assert(fields_fit(), "FIELD widths must be positive and fit with the state in WordType");
+
+  static constexpr unsigned field_shift(Field field) noexcept {
+    unsigned shift = kStateBits;
+    for (std::size_t i = 0; i < static_cast<std::size_t>(field); ++i) {
+      shift += field_desc(static_cast<Field>(i)).bits;
+    }
+    return shift;
+  }
+
+  static constexpr Word field_mask(Field field) noexcept {
+    return ::jacquard::atomic_detail::low_bits_mask<Word>(field_desc(field).bits);
+  }
+
+  static constexpr Word unpack_field(Word raw, Field field) noexcept {
+    return static_cast<std::size_t>(field) < kNumFields
+               ? static_cast<Word>((raw >> field_shift(field)) & field_mask(field))
+               : Word(0);
+  }
+
   static_assert(MetaTables<>::kPayloadKindsCount <= 2,
                 "At most one EPOCH or COUNTER may be declared");
   static_assert(MetaTables<>::kInitPayloadsCount <= 2,
                 "At most one INIT_PAYLOAD may be declared");
 
+  static_assert(kNumFields == 0 || MetaTables<>::kPayloadKindsCount == 1,
+                "FIELD cannot be combined with EPOCH or COUNTER");
   static constexpr ::jacquard::AtomicPayloadKind kPayloadKind =
-      MetaTables<>::kPayloadKinds[MetaTables<>::kPayloadKindsCount - 1];
+      kNumFields != 0 ? ::jacquard::AtomicPayloadKind::Fields
+                      : MetaTables<>::kPayloadKinds[MetaTables<>::kPayloadKindsCount - 1];
   static constexpr Word kInitialPayload =
       MetaTables<>::kInitPayloads[MetaTables<>::kInitPayloadsCount - 1];
 
-  static constexpr unsigned kStateBits =
-      ::jacquard::atomic_detail::bit_width(NS);
-  static constexpr unsigned kWordBits =
-      static_cast<unsigned>(sizeof(Word) * 8u);
   static_assert(
       kPayloadKind == ::jacquard::AtomicPayloadKind::None
           ? (kStateBits <= kWordBits)
           : (kStateBits < kWordBits),
       "WordType is too narrow for declared states and payload field");
 
-  static constexpr unsigned kPayloadBits = kWordBits - kStateBits;
+  static constexpr unsigned kPayloadBits =
+      kNumFields != 0 ? field_desc(static_cast<Field>(0)).bits : kWordBits - kStateBits;
   static_assert(
       kPayloadKind != ::jacquard::AtomicPayloadKind::Epoch ||
           kPayloadBits >= 30u,
@@ -405,7 +613,7 @@ namespace jacquard {
   static_assert(
       kPayloadKind != ::jacquard::AtomicPayloadKind::None ||
           MetaTables<>::kInitPayloadsCount == 1,
-      "INIT_PAYLOAD requires an EPOCH or COUNTER declaration");
+      "INIT_PAYLOAD requires an EPOCH, COUNTER, or FIELD declaration");
   static_assert(kInitialPayload <= kPayloadMask,
                 "INIT_PAYLOAD exceeds available payload bit width");
 
@@ -423,7 +631,7 @@ namespace jacquard {
 
   static constexpr Word unpack_payload(Word raw) noexcept {
     return (kPayloadBits == 0u) ? Word(0)
-                                : static_cast<Word>(raw >> kStateBits);
+                                : static_cast<Word>((raw >> kStateBits) & kPayloadMask);
   }
 
   static constexpr bool is_terminal(State s) noexcept {
@@ -468,9 +676,14 @@ namespace jacquard {
                 "disjoint, and distinct from INIT");
 
   static const char* payload_name() noexcept {
+    if (kNumFields != 0) return field_desc(static_cast<Field>(0)).name;
     static const char* const kNames[] = {
         "none",
 #define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
 #define STATE(S)
 #define EPOCH(F) #F,
 #define COUNTER(F) #F,
@@ -491,6 +704,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -514,6 +731,10 @@ namespace jacquard {
   static const char* state_name(State s) noexcept {
     static const char* const kNames[] = {
 #define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
 #define STATE(S) #S,
 #define EPOCH(F)
 #define COUNTER(F)
@@ -534,6 +755,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -558,6 +783,10 @@ namespace jacquard {
   static const char* op_name(Op o) noexcept {
     static const char* const kNames[] = {
 #define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...) #OpName,
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...) #OpName,
+#define OP_FIELDS_TOKEN(OpName, F, T, ...) #OpName,
 #define STATE(S)
 #define EPOCH(F)
 #define COUNTER(F)
@@ -578,6 +807,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -599,6 +832,19 @@ namespace jacquard {
     return i < NO ? kNames[i] : "<invalid>";
   }
 
+  struct FieldRule {
+    Field field = Field::COUNT;
+    ::jacquard::AtomicFieldGuard guard = ::jacquard::AtomicFieldGuard::Any;
+    ::jacquard::AtomicPayloadOp update = ::jacquard::AtomicPayloadOp::Keep;
+  };
+
+  template <Field F>
+  static constexpr FieldRule field_rule(::jacquard::AtomicFieldGuard guard,
+                                        ::jacquard::AtomicPayloadOp update) noexcept {
+    static_assert(F != Field::COUNT, "FIELD_RULE must name a declared FIELD");
+    return {F, guard, update};
+  }
+
   struct OpDesc {
     Op op;
     ::jacquard::AtomicOpKind kind;
@@ -606,12 +852,26 @@ namespace jacquard {
     State to;
     ::jacquard::AtomicPayloadOp payload_op;
     State wait_state;
+    FieldRule rules[kNumFields + 1] = {};
   };
 
   template <class TableTag = void>
   struct OpTables {
     static constexpr OpDesc kOps[] = {
 #define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)                                          \
+  OpDesc{Op::OpName, ::jacquard::AtomicOpKind::Cas, State::F, State::T,         \
+         ::jacquard::AtomicPayloadOp::Keep, State::COUNT, {__VA_ARGS__}},
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)                                  \
+  OpDesc{Op::OpName, ::jacquard::AtomicOpKind::CasWait, State::F, State::T,     \
+         ::jacquard::AtomicPayloadOp::Keep, State::W, {__VA_ARGS__}},
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)                                    \
+  OpDesc{Op::OpName, ::jacquard::AtomicOpKind::Token, State::F, State::T,       \
+         ::jacquard::AtomicPayloadOp::Keep, State::COUNT, {__VA_ARGS__}},
+#define FIELD_RULE(F, Guard, Update)                                           \
+  field_rule<Field::F>(::jacquard::AtomicFieldGuard::Guard,                    \
+                       ::jacquard::AtomicPayloadOp::Update)
 #define STATE(S)
 #define EPOCH(F)
 #define COUNTER(F)
@@ -650,6 +910,11 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD_RULE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -681,9 +946,21 @@ namespace jacquard {
                      : true;
   }
 
+  static constexpr bool valid_field_rules(const OpDesc& d) noexcept {
+    if ((kNumFields == 0) != (d.rules[0].field == Field::COUNT)) return false;
+    for (std::size_t i = 0; d.rules[i].field != Field::COUNT; ++i) {
+      if (i == kNumFields) return false;
+      for (std::size_t j = 0; j < i; ++j) {
+        if (d.rules[i].field == d.rules[j].field) return false;
+      }
+    }
+    return true;
+  }
+
   static constexpr bool validate_ops() noexcept {
     for (std::size_t i = 0; i < kNumOps; ++i) {
       const OpDesc& d = OpTables<>::kOps[i];
+      if (!valid_field_rules(d)) return false;
       if (!payload_op_allowed(d.payload_op)) return false;
       if (d.kind == ::jacquard::AtomicOpKind::Any) {
         if (d.payload_op == ::jacquard::AtomicPayloadOp::Keep) return false;
@@ -725,7 +1002,7 @@ namespace jacquard {
 
   static_assert(validate_ops(),
                 "Invalid atomic operation: check state bounds, terminal "
-                "irreversibility, wait-state liveness, and payload op kind");
+                "irreversibility, wait-state liveness, payload op kind, and FIELD rules");
 
   static constexpr bool has_token_ops() noexcept {
     for (std::size_t i = 0; i < kNumOps; ++i) {
@@ -801,6 +1078,14 @@ namespace jacquard {
 
 // Pass 5: emit direct, inlineable, noexcept methods for each declared op.
 #define BEGIN_ATOMIC_MACHINE(Name, WordType)
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)                                          \
+  Result OpName() noexcept { return exec_fields<Op::OpName>(); }
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...) OP_FIELDS(OpName, F, T, __VA_ARGS__)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)                                    \
+  Result OpName(Token expected) noexcept {                                    \
+    return exec_fields_token<Op::OpName>(expected);                            \
+  }
 #define STATE(S)
 #define EPOCH(F)
 #define COUNTER(F)
@@ -857,6 +1142,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT
@@ -875,6 +1164,72 @@ namespace jacquard {
 #undef END_ATOMIC_MACHINE
 
    private:
+    static Result field_result(bool committed, Word raw) noexcept {
+      return {committed, unpack_state(raw), unpack_payload(raw), Token::from_raw(raw)};
+    }
+
+    static bool compute_fields(const OpDesc& d, Word cur, Word& desired) noexcept {
+      desired = static_cast<Word>((cur & ~kStateMask) | static_cast<Word>(ix(d.to)));
+      for (const auto& rule : d.rules) {
+        if (rule.field == Field::COUNT) break;
+        const Word value = unpack_field(cur, rule.field);
+        using Guard = ::jacquard::AtomicFieldGuard;
+        using Update = ::jacquard::AtomicPayloadOp;
+        if ((rule.guard == Guard::Zero && value != 0) ||
+            (rule.guard == Guard::NonZero && value == 0)) return false;
+        if (rule.update == Update::Keep) continue;
+        const Word mask = field_mask(rule.field);
+        const bool inc = rule.update == Update::Inc;
+        const bool at_limit = inc ? value == mask : value == 0;
+        if (at_limit && field_desc(rule.field).policy ==
+                            ::jacquard::AtomicFieldPolicy::Checked) return false;
+        const Word next = at_limit ? (inc ? Word(0) : mask)
+                                  : (inc ? static_cast<Word>(value + 1)
+                                         : static_cast<Word>(value - 1));
+        const unsigned shift = field_shift(rule.field);
+        desired = static_cast<Word>((desired & ~(mask << shift)) | (next << shift));
+      }
+      return true;
+    }
+
+    template <Op O>
+    Result exec_fields() noexcept {
+      constexpr const auto& d = OpTables<>::kOps[ix(O)];
+      Word cur = word_.load(std::memory_order_acquire);
+      for (;;) {
+        const State observed = unpack_state(cur);
+        if (d.kind == ::jacquard::AtomicOpKind::CasWait && observed == d.wait_state) {
+          ::jacquard::atomic_detail::spin_pause();
+          cur = word_.load(std::memory_order_acquire);
+          continue;
+        }
+        Word desired;
+        if (observed != d.from || !compute_fields(d, cur, desired)) {
+          return field_result(false, cur);
+        }
+        if (word_.compare_exchange_weak(cur, desired, std::memory_order_acq_rel,
+                                        std::memory_order_acquire)) {
+          return field_result(true, desired);
+        }
+        ::jacquard::atomic_detail::spin_pause();
+      }
+    }
+
+    template <Op O>
+    Result exec_fields_token(Token expected) noexcept {
+      constexpr const auto& d = OpTables<>::kOps[ix(O)];
+      Word cur = expected.raw();
+      Word desired;
+      if (unpack_state(cur) != d.from || !compute_fields(d, cur, desired)) {
+        return field_result(false, word_.load(std::memory_order_acquire));
+      }
+      if (word_.compare_exchange_strong(cur, desired, std::memory_order_acq_rel,
+                                        std::memory_order_acquire)) {
+        return field_result(true, desired);
+      }
+      return field_result(false, cur);
+    }
+
     enum class PayloadGuard : unsigned { None = 0, Zero = 1, NonZero = 2 };
 
     static bool check_payload_guard(Word p, PayloadGuard g) noexcept {
@@ -1044,6 +1399,9 @@ namespace jacquard {
   constexpr std::size_t                                                        \
       JACQUARD_JOIN(Name, _atomic_definition)<DefinitionTag>::NO;              \
   template <class DefinitionTag>                                               \
+  constexpr std::size_t                                                        \
+      JACQUARD_JOIN(Name, _atomic_definition)<DefinitionTag>::kNumFields;       \
+  template <class DefinitionTag>                                               \
   constexpr typename JACQUARD_JOIN(Name, _atomic_definition)<                  \
       DefinitionTag>::State                                                    \
       JACQUARD_JOIN(Name, _atomic_definition)<DefinitionTag>::kInitial;        \
@@ -1100,6 +1458,10 @@ namespace jacquard {
       JACQUARD_JOIN(Name, _atomic_definition)<DefinitionTag>::OpTables<        \
           TableTag>::kOps[];                                                   \
   using Name = JACQUARD_JOIN(Name, _atomic_definition)<>;
+#define FIELD(F, Bits, Policy)
+#define OP_FIELDS(OpName, F, T, ...)
+#define OP_FIELDS_WAIT(OpName, F, T, W, ...)
+#define OP_FIELDS_TOKEN(OpName, F, T, ...)
 #define STATE(S)
 #define EPOCH(F)
 #define COUNTER(F)
@@ -1120,6 +1482,10 @@ namespace jacquard {
 #include SM_DEF
 #undef BEGIN_ATOMIC_MACHINE
 #undef STATE
+#undef FIELD
+#undef OP_FIELDS
+#undef OP_FIELDS_WAIT
+#undef OP_FIELDS_TOKEN
 #undef EPOCH
 #undef COUNTER
 #undef INIT

@@ -392,30 +392,97 @@ Supported atomic DSL macros:
 | `BEGIN_ATOMIC_MACHINE(Name, WordType)` / `END_ATOMIC_MACHINE` | Define a single-word atomic machine using unsigned `WordType` |
 | `STATE(S)` / `INIT(S)` / `TERMINAL(S)` / `EXCLUSIVE(S)` | Declare states, initial state, irreversible terminals, and exclusive critical-section lock states |
 | `EPOCH(name)` / `COUNTER(name)` / `INIT_PAYLOAD(N)` | Optional upper-bit monotonic epoch (requires `>= 30` payload bits) or bounded counter with optional initial value |
+| `FIELD(name, bits, Checked\|Wrapping)` | Multi-field packed layout (replaces `EPOCH`/`COUNTER`): consecutive bitfields above mode; `Checked` rejects overflow/underflow, `Wrapping` wraps modulo `2^bits` |
 | `OP_CAS(Op, From, To, P)` / `OP_CAS_WAIT(Op, From, To, P, Wait)` | State-predicated CAS (`P` is `KEEP`/`INC`/`DEC`), optionally spinning while in `Wait` |
 | `OP_CAS_WHEN_ZERO(Op, From, To, P)` / `OP_CAS_WHEN_NONZERO(Op, From, To, P)` | Counter-guarded CAS (e.g. writer exclusion at `readers == 0`, resurrection-proof `TryRetain`) |
 | `OP_DEC_TO(Op, From, OnZeroState)` | Atomic countdown: decrements while `> 1`, transitions `1 -> (OnZeroState, 0)` in one CAS |
 | `OP_CAS_FROM_ANY(Op, To, P)` / `OP_CAS_FROM_ANY_WAIT(Op, To, P)` | Transition from any non-terminal, non-exclusive state into `To` |
 | `OP_ANY(Op, P)` | Wildcard state-preserving counter `INC`/`DEC` |
-| `OP_TOKEN(Op, From, To, P)` | Exact-word anti-ABA CAS requiring a previously returned `Token` |
+| `OP_TOKEN(Op, From, To, P)` | CAS against the exact word carried by a `Token`; ABA resistance depends on the protocol's encoding |
+| `OP_FIELDS(Op, From, To, rules...)` / `OP_FIELDS_WAIT(..., Wait, rules...)` / `OP_FIELDS_TOKEN(...)` | Multi-field atomic operations with `FIELD_RULE(field, Any\|Zero\|NonZero, Keep\|Inc\|Dec)` evaluated against one snapshot |
 
 Reference definitions included under `include/jacquard/`:
 `flow_controller.inc` (epoch + reentrant token lock/claim/unlock + wait-cancel),
 `close_gate.inc`, `oneshot.inc`, `ref_lease.inc`, `awaitable.inc`, and `rwlock.inc`.
 
-Scope and verification boundaries:
-- Covers single-word atomic control blocks under sequential consistency (TLC).
-- Does not verify weak memory-order relaxations (`relaxed`) or multi-word atomic protocols;
-  pair generated control blocks with RAII guards, TSan/ASan, or GenMC for cross-machine
-  composition and C++11 memory-model checks.
+### From a protocol to production C++
+
+Use Jacquard to write, check, and run a single-word concurrency protocol before
+optimizing its implementation. The generated C++ is useful as an executable
+reference even if it never ships on the hot path:
+
+1. **Define the contract first.** Write down what every operation admits,
+   commits, and returns, including failure and retry. Put the atomic transitions
+   in one `.inc`. Include `jacquard/atomic_machine.hpp` with `SM_DEF` set to that
+   file to instantiate the C++ reference. For example:
+
+   ```cpp
+   #define SM_DEF "jacquard/flow_controller.inc"
+   #include "jacquard/atomic_machine.hpp"
+
+   int main() {
+       jacquard::FlowController::Machine controller;
+       const auto locked = controller.Lock();
+       if (!locked) return 1;
+       // Update the protected data before publishing the unlock.
+       return controller.Unlock(locked.token) ? 0 : 1;
+   }
+   ```
+
+2. **Check the same definition.** Register it with
+   `jacquard_add_atomic_emitter` and `jacquard_add_tla_test`, as in
+   [`tests/CMakeLists.txt`](tests/CMakeLists.txt). Use a separate TLA+ module for
+   application invariants. Add a witness showing that the hard interleaving is
+   actually reachable, a deliberate mutant that the invariant rejects, and a
+   C++ regression for the public behavior. The DSL is shared by both backends,
+   so agreement alone cannot validate a mistaken contract.
+3. **Freeze the reference before optimizing.** Compile the generated C++ as the
+   baseline. Ship it unchanged if it meets the budget, or tune a separate
+   implementation for bit layout, CAS loops, or instruction count. Differential
+   tests should compare decoded state and public results, not the packed word.
+   Under concurrency, do not require the same thread to win: check that the
+   observed history is allowed by the reference and respects real-time ordering
+   of non-overlapping calls. Keep the original reference unchanged so an
+   optimization cannot silently move the target.
+4. **Verify the seams separately.** The generated TLC model checks a bounded,
+   sequentially consistent protocol. It does not prove C++ memory-order
+   relaxations, object lifetime, or composition of several atomic words.
+   Composition can be tested in ordinary C++ using the generated machines;
+   tools such as GenMC are optional for checking small scenarios against the C++
+   memory model, not a prerequisite for using Jacquard.
+
+### Word snapshots, packed fields, and acquisition generations
+
+An `AtomicToken` is a copyable word snapshot, not a one-shot lease or an
+instance-bound ownership credential. `OP_TOKEN` / `OP_FIELDS_TOKEN` reject a
+mismatched word; they cannot reject an old token if the word repeats.
+
+Protocols that need both a bounded counter and a generation stamp in one atomic
+word can declare `FIELD(name, bits, Checked|Wrapping)` instead of
+`EPOCH`/`COUNTER`. Fields occupy consecutive bits above the low mode bits in
+declaration order; `payload()`, `Result::payload`, `INIT_PAYLOAD`, and the
+initial-payload constructor address the first field (other fields start at `0`),
+and `unpack_field(raw, Field::name)` decodes any field from one snapshot.
+
+For example, [`include/jacquard/rwlock.inc`](include/jacquard/rwlock.inc) packs
+1 mode bit, 16 checked reader bits (8 on 32-bit `size_t`), and 47 wrapping
+generation bits (23 on 32-bit) into one word: `TryWriteLock` checks
+`readers == 0` and advances `generation` in the same CAS, so a retained writer
+token cannot unlock a subsequent writer before a full `2^generation_bits`
+cycle. The packed TLA+ backend ([`tools/emit_atomic_fields_tla.hpp`](tools/emit_atomic_fields_tla.hpp))
+models true modular wrapping and retained-token replay (`JQReplay_*`), verifying
+both pre-cycle replay rejection (`tla.atomic.rwlock_before_cycle`,
+`tla.atomic.rwlock_replay_witness`) and post-cycle aliasing
+(`tla.atomic.rwlock_wrap_witness`). See [`ATOMIC_FIELDS.md`](ATOMIC_FIELDS.md)
+for the full packed-field specification and verification report.
 
 ## Test layout
 
 | File | Purpose |
 |---|---|
-| `tests/test_atomic.cpp` | multi-machine single-TU compilation, bit-layout checks, and concurrent stress tests (`FlowController`, `CloseGate`, `OneShot`, `RefLease`, `Awaitable`, `SpinRWLock`), including `-fno-exceptions` |
-| `tests/atomic_bad_wait.cpp` + `tests/atomic_bad_epoch.cpp` | negative: spinning on a `TERMINAL` state and narrow `< 30`-bit `EPOCH` words fail `static_assert` |
-| `tests/models/FlowController*.tla`, `RefLeaseProperties.tla`, `SpinRWLock*.tla` | concurrent TLC safety, reentrant ABA reachability witness, and negative mutants (`NoStaleTokenCommit`, `WriterExcludesReaders`) |
+| `tests/test_atomic.cpp` | multi-machine single-TU compilation, bit-layout checks, retained-token replay, packed multi-field tests, and concurrent stress tests (`FlowController`, `CloseGate`, `OneShot`, `RefLease`, `Awaitable`, `SpinRWLock`, `PackedFixture`), including `-fno-exceptions` |
+| `tests/atomic_bad_wait.cpp` + `tests/atomic_bad_epoch.cpp` + `tests/atomic_bad_fields.cpp` | negative: spinning on a `TERMINAL` state, narrow `< 30`-bit `EPOCH`, field bit overflow, and duplicate `FIELD_RULE`s fail `static_assert` |
+| `tests/models/FlowController*.tla`, `RefLeaseProperties.tla`, `SpinRWLock*.tla`, `PackedFixtureProperties.tla` | concurrent TLC safety, reentrant ABA and replay/wrap reachability witnesses, multi-field correspondence, and negative mutants (`NoStaleTokenCommit`, `WriterExcludesReaders`) |
 | `tests/test_machine.cpp` | multiple machines in one TU, ordered guard forks, rejection, hook-before-commit, declared payload dispatch, `dump()` |
 | `tests/test_contracts.cpp` + `contracts.inc` | exception recovery, reentry and ABA prevention, independent instances, payload rejection, and events with no edges |
 | `tests/test_hook_results.cpp` + `hook_results.inc` | bool hook commit/failure, no fallback or illegal notification on hook failure, all dispatch forms, and no-exceptions mode |
@@ -442,8 +509,9 @@ Scope and verification boundaries:
   When built with `-fno-exceptions` (`JACQUARD_HAS_EXCEPTIONS == 0`), contract violations (same-instance
   reentry, assignment during dispatch, or runtime enum dispatch of a payload-required event) call
   `std::abort()` instead of throwing (`ctest --test-dir build -L noexceptions` verifies this build mode on compilers supporting `-fno-exceptions`).
-- Immediate same-instance reentry is rejected. The library does not provide a deferred event
-  queue or synchronization between threads.
+- The serial rulebook engine rejects immediate same-instance reentry and does not provide
+  a deferred event queue or synchronization between threads. See the atomic section for
+  the separate single-word concurrency generator.
 - Payload signatures and complete rulebook validation are explicit. Declare `payload_type`
   for payload events and call `validate_rulebook()` to check uninstantiated events too.
 - The generated model omits payload values, guard logic, external effects, and reject counts.

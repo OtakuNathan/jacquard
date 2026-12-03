@@ -18,7 +18,11 @@ enum class AtomicPayloadKind : unsigned {
   None = 0,
   Epoch = 1,
   Counter = 2,
+  Fields = 3,
 };
+
+enum class AtomicFieldPolicy : unsigned { Checked, Wrapping };
+enum class AtomicFieldGuard : unsigned { Any, Zero, NonZero };
 
 enum class AtomicOpKind : unsigned {
   Cas = 0,
@@ -87,7 +91,7 @@ constexpr unsigned bit_width(std::size_t count) noexcept {
 
 template <class Word>
 constexpr Word low_bits_mask(unsigned bits) noexcept {
-  return (bits >= sizeof(Word) * 8u)
+  return (bits >= std::numeric_limits<Word>::digits)
              ? static_cast<Word>(~Word(0))
              : static_cast<Word>((Word(1) << bits) - Word(1));
 }
@@ -114,6 +118,8 @@ inline const char* payload_kind_name(AtomicPayloadKind k) noexcept {
       return "Epoch";
     case AtomicPayloadKind::Counter:
       return "Counter";
+    case AtomicPayloadKind::Fields:
+      return "Fields";
   }
   return "None";
 }
