@@ -19,6 +19,13 @@ function(jacquard_add_emitter target definition)
   jacquard_strict_cxx14(${target})
 endfunction()
 
+function(jacquard_add_atomic_emitter target definition)
+  add_executable(${target} "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../tools/emit_atomic_tla.cpp")
+  target_link_libraries(${target} PRIVATE jacquard::jacquard)
+  target_compile_definitions(${target} PRIVATE "SM_DEF=\"${definition}\"" ${ARGN})
+  jacquard_strict_cxx14(${target})
+endfunction()
+
 # Each invocation creates a test with an isolated model directory, TLC log and
 # JSON result. An EMITTER generates the base module; MODULE and SUPPORT_MODULES
 # let clients layer handwritten properties over it (or run standalone models).

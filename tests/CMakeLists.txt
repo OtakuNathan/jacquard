@@ -97,3 +97,42 @@ jacquard_add_tla_test(NAME tla.early_completion EMITTER model_early_completion
   MODULE models/LifecycleProperties.tla CONFIG models/Business.cfg EXPECT_INVARIANT DoneRequiresComplete)
 jacquard_add_tla_test(NAME tla.done_witness EMITTER model_healthy
   MODULE models/LifecycleProperties.tla CONFIG models/Witness.cfg EXPECT_INVARIANT NeverDone KIND witness)
+
+# Atomic single-word concurrent state machine tests and TLC models.
+find_package(Threads REQUIRED)
+jacquard_runtime_test(test_atomic test_atomic.cpp)
+target_link_libraries(test_atomic PRIVATE Threads::Threads)
+if(JACQUARD_HAS_FNO_EXCEPTIONS)
+  jacquard_runtime_test(test_atomic_noexcept test_atomic.cpp)
+  target_link_libraries(test_atomic_noexcept PRIVATE Threads::Threads)
+  target_compile_options(test_atomic_noexcept PRIVATE -fno-exceptions)
+  set_tests_properties(test_atomic_noexcept PROPERTIES LABELS "runtime;noexceptions")
+endif()
+
+jacquard_negative(atomic_wait_on_terminal "${CMAKE_CURRENT_SOURCE_DIR}/atomic_bad_wait.cpp" "Invalid atomic operation")
+jacquard_negative(atomic_narrow_epoch "${CMAKE_CURRENT_SOURCE_DIR}/atomic_bad_epoch.cpp" "EPOCH requires at least 30 payload bits")
+
+jacquard_add_atomic_emitter(emit_atomic_flow_controller "jacquard/flow_controller.inc")
+jacquard_add_atomic_emitter(emit_atomic_close_gate "jacquard/close_gate.inc")
+jacquard_add_atomic_emitter(emit_atomic_oneshot "jacquard/oneshot.inc")
+jacquard_add_atomic_emitter(emit_atomic_ref_lease "jacquard/ref_lease.inc")
+jacquard_add_atomic_emitter(emit_atomic_awaitable "jacquard/awaitable.inc")
+jacquard_add_atomic_emitter(emit_atomic_rwlock "jacquard/rwlock.inc")
+
+jacquard_add_tla_test(NAME tla.atomic.flow_controller EMITTER emit_atomic_flow_controller WORKERS 4)
+jacquard_add_tla_test(NAME tla.atomic.close_gate EMITTER emit_atomic_close_gate WORKERS 2)
+jacquard_add_tla_test(NAME tla.atomic.oneshot EMITTER emit_atomic_oneshot)
+jacquard_add_tla_test(NAME tla.atomic.ref_lease EMITTER emit_atomic_ref_lease
+  MODULE models/RefLeaseProperties.tla CONFIG models/RefLeaseProperties.cfg WORKERS 2)
+jacquard_add_tla_test(NAME tla.atomic.awaitable EMITTER emit_atomic_awaitable WORKERS 2)
+jacquard_add_tla_test(NAME tla.atomic.rwlock EMITTER emit_atomic_rwlock
+  MODULE models/SpinRWLockProperties.tla CONFIG models/SpinRWLockProperties.cfg WORKERS 2)
+jacquard_add_tla_test(NAME tla.atomic.rwlock_broken_writer EMITTER emit_atomic_rwlock
+  MODULE models/SpinRWLockBrokenWriter.tla CONFIG models/SpinRWLockBrokenWriter.cfg
+  EXPECT_INVARIANT WriterExcludesReaders WORKERS 2)
+jacquard_add_tla_test(NAME tla.atomic.flow_controller_aba_witness EMITTER emit_atomic_flow_controller
+  MODULE models/FlowControllerWitness.tla CONFIG models/FlowControllerWitness.cfg
+  EXPECT_INVARIANT NoReentrantAbaSetup KIND witness WORKERS 4)
+jacquard_add_tla_test(NAME tla.atomic.flow_controller_broken_unlock EMITTER emit_atomic_flow_controller
+  MODULE models/FlowControllerBrokenUnlock.tla CONFIG models/FlowControllerBrokenUnlock.cfg
+  EXPECT_INVARIANT NoStaleTokenCommit WORKERS 4)

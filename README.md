@@ -367,10 +367,55 @@ struct MyJob : jacquard::Job::Machine<MyJob> {
 };
 ```
 
+## Atomic concurrent state machines
+
+In addition to the serial rulebook engine (`machine.hpp`), Jacquard provides a parallel,
+zero-dependency single-word lock-free generator:
+
+- [`include/jacquard/atomic_core.hpp`](include/jacquard/atomic_core.hpp): shared
+  bit-packing utilities, strong `AtomicToken`, `AtomicResult`, and `noexcept` spin helper.
+- [`include/jacquard/atomic_machine.hpp`](include/jacquard/atomic_machine.hpp):
+  re-includable X-macro generator (`SM_DEF`) that packs discrete states into low bits and an
+  optional `EPOCH` or `COUNTER` payload into the remaining upper bits of a single
+  `std::atomic<WordType>`. All generated operations are `noexcept`, inlineable, and use
+  conservative `acq_rel`/`acquire` ordering by default.
+- [`tools/emit_atomic_tla.cpp`](tools/emit_atomic_tla.cpp) +
+  `jacquard_add_atomic_emitter` in [`cmake/JacquardTla.cmake`](cmake/JacquardTla.cmake):
+  projects the same `.inc` definition into a multi-actor `Load -> CAS` interleaving TLA+
+  model with automatic `TypeOK`, `TerminalIrreversible`, `TerminalCommitsAtMostOnce`,
+  `ExclusiveOwnerConsistent`, `NoDataRace`, and `NoStaleTokenCommit` invariants.
+
+Supported atomic DSL macros:
+
+| Macro | Purpose |
+|---|---|
+| `BEGIN_ATOMIC_MACHINE(Name, WordType)` / `END_ATOMIC_MACHINE` | Define a single-word atomic machine using unsigned `WordType` |
+| `STATE(S)` / `INIT(S)` / `TERMINAL(S)` / `EXCLUSIVE(S)` | Declare states, initial state, irreversible terminals, and exclusive critical-section lock states |
+| `EPOCH(name)` / `COUNTER(name)` / `INIT_PAYLOAD(N)` | Optional upper-bit monotonic epoch (requires `>= 30` payload bits) or bounded counter with optional initial value |
+| `OP_CAS(Op, From, To, P)` / `OP_CAS_WAIT(Op, From, To, P, Wait)` | State-predicated CAS (`P` is `KEEP`/`INC`/`DEC`), optionally spinning while in `Wait` |
+| `OP_CAS_WHEN_ZERO(Op, From, To, P)` / `OP_CAS_WHEN_NONZERO(Op, From, To, P)` | Counter-guarded CAS (e.g. writer exclusion at `readers == 0`, resurrection-proof `TryRetain`) |
+| `OP_DEC_TO(Op, From, OnZeroState)` | Atomic countdown: decrements while `> 1`, transitions `1 -> (OnZeroState, 0)` in one CAS |
+| `OP_CAS_FROM_ANY(Op, To, P)` / `OP_CAS_FROM_ANY_WAIT(Op, To, P)` | Transition from any non-terminal, non-exclusive state into `To` |
+| `OP_ANY(Op, P)` | Wildcard state-preserving counter `INC`/`DEC` |
+| `OP_TOKEN(Op, From, To, P)` | Exact-word anti-ABA CAS requiring a previously returned `Token` |
+
+Reference definitions included under `include/jacquard/`:
+`flow_controller.inc` (epoch + reentrant token lock/claim/unlock + wait-cancel),
+`close_gate.inc`, `oneshot.inc`, `ref_lease.inc`, `awaitable.inc`, and `rwlock.inc`.
+
+Scope and verification boundaries:
+- Covers single-word atomic control blocks under sequential consistency (TLC).
+- Does not verify weak memory-order relaxations (`relaxed`) or multi-word atomic protocols;
+  pair generated control blocks with RAII guards, TSan/ASan, or GenMC for cross-machine
+  composition and C++11 memory-model checks.
+
 ## Test layout
 
 | File | Purpose |
 |---|---|
+| `tests/test_atomic.cpp` | multi-machine single-TU compilation, bit-layout checks, and concurrent stress tests (`FlowController`, `CloseGate`, `OneShot`, `RefLease`, `Awaitable`, `SpinRWLock`), including `-fno-exceptions` |
+| `tests/atomic_bad_wait.cpp` + `tests/atomic_bad_epoch.cpp` | negative: spinning on a `TERMINAL` state and narrow `< 30`-bit `EPOCH` words fail `static_assert` |
+| `tests/models/FlowController*.tla`, `RefLeaseProperties.tla`, `SpinRWLock*.tla` | concurrent TLC safety, reentrant ABA reachability witness, and negative mutants (`NoStaleTokenCommit`, `WriterExcludesReaders`) |
 | `tests/test_machine.cpp` | multiple machines in one TU, ordered guard forks, rejection, hook-before-commit, declared payload dispatch, `dump()` |
 | `tests/test_contracts.cpp` + `contracts.inc` | exception recovery, reentry and ABA prevention, independent instances, payload rejection, and events with no edges |
 | `tests/test_hook_results.cpp` + `hook_results.inc` | bool hook commit/failure, no fallback or illegal notification on hook failure, all dispatch forms, and no-exceptions mode |
